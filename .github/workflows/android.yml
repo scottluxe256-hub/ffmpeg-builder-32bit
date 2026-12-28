@@ -4,8 +4,7 @@ on:
   workflow_dispatch:
 
 env:
-  # Naikkan nilai ini kalau suatu saat mengubah versi/flag library agar cache build_assets diperbarui
-  LIBS_CACHE_KEY: libs-armv7a-slim-2026-12
+  LIBS_CACHE_KEY: libs-armv7a-slim-2026-12-v2
 
 jobs:
   build-android-static:
@@ -87,8 +86,8 @@ jobs:
           AR=arm-linux-androideabi-ar RANLIB=arm-linux-androideabi-ranlib \
             ./configure --prefix="$PREFIX" --static
           make -j6 && make install
-
-      - name: "2. Build x265 (4.4 - Assembly ON, Fail-Fast)"
+          
+      - name: "2. Build x265 (4.4 - Assembly ON for armeabi-v7a)"
         if: steps.cache-libs.outputs.cache-hit != 'true'
         run: |
           set -euxo pipefail
@@ -99,8 +98,10 @@ jobs:
             -DANDROID_ABI=armeabi-v7a -DANDROID_PLATFORM=android-29 \
             -DANDROID_STL=c++_static \
             -DANDROID_ARM_NEON=TRUE \
+            -DCROSS_COMPILE_ARM=ON \
+            -DCMAKE_SYSTEM_PROCESSOR=armv7-a \
             -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
-            -DCMAKE_ASM_FLAGS="-fPIC" \
+            -DCMAKE_ASM_FLAGS="-fPIC -march=armv7-a -mfloat-abi=softfp -mfpu=neon" \
             -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_INSTALL_LIBDIR=lib \
             -DENABLE_SHARED=OFF -DENABLE_CLI=OFF -DEXPORT_C_API=ON \
             -DENABLE_ASSEMBLY=ON -DENABLE_PIC=ON \
