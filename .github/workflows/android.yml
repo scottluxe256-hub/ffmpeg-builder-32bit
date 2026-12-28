@@ -173,6 +173,12 @@ jobs:
           set -euxo pipefail
           git clone --depth 1 --branch v1.17.0 https://chromium.googlesource.com/webm/libvpx.git "$SRC/libvpx"
           mkdir -p "$SRC/libvpx-b" && cd "$SRC/libvpx-b"
+          AS="$CC" \
+          CC="$CC" \
+          CXX="$CXX" \
+          LD="$CC" \
+          AR=arm-linux-androideabi-ar \
+          STRIP="$TOOLCHAIN/bin/llvm-strip" \
           ../libvpx/configure --target=armv7-android-gcc --prefix="$PREFIX" \
             --disable-shared --enable-static \
             --disable-vp8 \
