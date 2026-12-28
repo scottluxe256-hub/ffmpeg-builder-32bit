@@ -1,11 +1,11 @@
-name: Build FFmpeg Static Android ARM64
+name: Build FFmpeg Static Android armeabi-v7a
 
 on:
   workflow_dispatch:
 
 env:
   # Naikkan nilai ini kalau suatu saat mengubah versi/flag library agar cache build_assets diperbarui
-  LIBS_CACHE_KEY: libs-arm64-slim-2026-12
+  LIBS_CACHE_KEY: libs-armv7a-slim-2026-12
 
 jobs:
   build-android-static:
@@ -47,27 +47,27 @@ jobs:
           echo "INSTALL_DIR=$INSTALL_DIR" >> $GITHUB_ENV
           echo "PREFIX=$INSTALL_DIR" >> $GITHUB_ENV
           echo "SRC=$SRC_DIR" >> $GITHUB_ENV
-          echo "HOST=aarch64-linux-android" >> $GITHUB_ENV
+          echo "HOST=arm-linux-androideabi" >> $GITHUB_ENV
           echo "PKG_CONFIG_PATH=$INSTALL_DIR/lib/pkgconfig:$INSTALL_DIR/lib64/pkgconfig" >> $GITHUB_ENV
 
-          echo "CC=$TOOLCHAIN/bin/aarch64-linux-android29-clang" >> $GITHUB_ENV
-          echo "CXX=$TOOLCHAIN/bin/aarch64-linux-android29-clang++" >> $GITHUB_ENV
-          echo "CFLAGS=-O3 -fPIC -march=armv8-a+simd+crypto" >> $GITHUB_ENV
-          echo "CXXFLAGS=-O3 -fPIC -march=armv8-a+simd+crypto" >> $GITHUB_ENV
+          echo "CC=$TOOLCHAIN/bin/armv7a-linux-androideabi29-clang" >> $GITHUB_ENV
+          echo "CXX=$TOOLCHAIN/bin/armv7a-linux-androideabi29-clang++" >> $GITHUB_ENV
+          echo "CFLAGS=-O3 -fPIC -march=armv7-a -mfloat-abi=softfp -mfpu=neon" >> $GITHUB_ENV
+          echo "CXXFLAGS=-O3 -fPIC -march=armv7-a -mfloat-abi=softfp -mfpu=neon" >> $GITHUB_ENV
 
           # Wrapper symlink (pakai ld.lld, bukan llvm-ld)
           mkdir -p "$GITHUB_WORKSPACE/bin_wrapper"
           cd "$GITHUB_WORKSPACE/bin_wrapper"
-          ln -sf "$TOOLCHAIN/bin/llvm-ar" aarch64-linux-android-ar
-          ln -sf "$TOOLCHAIN/bin/llvm-as" aarch64-linux-android-as
-          ln -sf "$TOOLCHAIN/bin/ld.lld" aarch64-linux-android-ld
-          ln -sf "$TOOLCHAIN/bin/llvm-nm" aarch64-linux-android-nm
-          ln -sf "$TOOLCHAIN/bin/llvm-ranlib" aarch64-linux-android-ranlib
-          ln -sf "$TOOLCHAIN/bin/llvm-strip" aarch64-linux-android-strip
-          ln -sf "$TOOLCHAIN/bin/llvm-strings" aarch64-linux-android-strings
+          ln -sf "$TOOLCHAIN/bin/llvm-ar" arm-linux-androideabi-ar
+          ln -sf "$TOOLCHAIN/bin/llvm-as" arm-linux-androideabi-as
+          ln -sf "$TOOLCHAIN/bin/ld.lld" arm-linux-androideabi-ld
+          ln -sf "$TOOLCHAIN/bin/llvm-nm" arm-linux-androideabi-nm
+          ln -sf "$TOOLCHAIN/bin/llvm-ranlib" arm-linux-androideabi-ranlib
+          ln -sf "$TOOLCHAIN/bin/llvm-strip" arm-linux-androideabi-strip
+          ln -sf "$TOOLCHAIN/bin/llvm-strings" arm-linux-androideabi-strings
           echo "$GITHUB_WORKSPACE/bin_wrapper" >> $GITHUB_PATH
 
-          "$GITHUB_WORKSPACE/bin_wrapper/aarch64-linux-android-ld" --version
+          "$GITHUB_WORKSPACE/bin_wrapper/arm-linux-androideabi-ld" --version
 
       - name: Cache Static Libraries (build_assets)
         id: cache-libs
@@ -76,7 +76,7 @@ jobs:
           path: build_assets
           key: ${{ env.LIBS_CACHE_KEY }}
 
-      # --- BUILD EXTERNAL LIBRARIES (10 LIBRARY STABIL) ---
+      # --- BUILD EXTERNAL LIBRARIES (10 LIBRARY STABIL - armeabi-v7a) ---
 
       - name: "1. Build zlib (v1.4)"
         if: steps.cache-libs.outputs.cache-hit != 'true'
@@ -84,7 +84,7 @@ jobs:
           set -euxo pipefail
           git clone --depth 1 --branch v1.4 https://github.com/madler/zlib.git "$SRC/zlib"
           cd "$SRC/zlib"
-          AR=aarch64-linux-android-ar RANLIB=aarch64-linux-android-ranlib \
+          AR=arm-linux-androideabi-ar RANLIB=arm-linux-androideabi-ranlib \
             ./configure --prefix="$PREFIX" --static
           make -j6 && make install
 
@@ -96,8 +96,9 @@ jobs:
           cmake -G "Ninja" -S "$SRC/x265/source" -B "$SRC/x265/build" \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_TOOLCHAIN_FILE="$NDK_PATH/build/cmake/android.toolchain.cmake" \
-            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 \
+            -DANDROID_ABI=armeabi-v7a -DANDROID_PLATFORM=android-29 \
             -DANDROID_STL=c++_static \
+            -DANDROID_ARM_NEON=TRUE \
             -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
             -DCMAKE_ASM_FLAGS="-fPIC" \
             -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_INSTALL_LIBDIR=lib \
@@ -113,7 +114,7 @@ jobs:
           set -euxo pipefail
           git clone --depth 1 --branch stable https://code.videolan.org/videolan/x264.git "$SRC/x264"
           cd "$SRC/x264"
-          ./configure --host="$HOST" --cross-prefix=aarch64-linux-android- \
+          ./configure --host="$HOST" --cross-prefix=arm-linux-androideabi- \
             --prefix="$PREFIX" --enable-static --enable-pic --disable-cli \
             --sysroot="$TOOLCHAIN/sysroot"
           make -j6 && make install
@@ -126,9 +127,10 @@ jobs:
           cmake -G "Ninja" -S "$SRC/SVT-AV1" -B "$SRC/SVT-AV1/build" \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_TOOLCHAIN_FILE="$NDK_PATH/build/cmake/android.toolchain.cmake" \
-            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 \
+            -DANDROID_ABI=armeabi-v7a -DANDROID_PLATFORM=android-29 \
             -DANDROID_STL=c++_static \
-            -DCMAKE_SYSTEM_PROCESSOR=aarch64 \
+            -DANDROID_ARM_NEON=TRUE \
+            -DCMAKE_SYSTEM_PROCESSOR=armv7-a \
             -DCMAKE_CROSSCOMPILING=ON \
             -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
             -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_INSTALL_LIBDIR=lib \
@@ -153,8 +155,9 @@ jobs:
           cmake -G "Ninja" -S "$SRC/aom" -B "$SRC/aom/build" \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_TOOLCHAIN_FILE="$NDK_PATH/build/cmake/android.toolchain.cmake" \
-            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 \
+            -DANDROID_ABI=armeabi-v7a -DANDROID_PLATFORM=android-29 \
             -DANDROID_STL=c++_static \
+            -DANDROID_ARM_NEON=TRUE \
             -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
             -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_INSTALL_LIBDIR=lib \
             -DBUILD_SHARED_LIBS=OFF \
@@ -170,11 +173,11 @@ jobs:
           set -euxo pipefail
           git clone --depth 1 --branch v1.17.0 https://chromium.googlesource.com/webm/libvpx.git "$SRC/libvpx"
           mkdir -p "$SRC/libvpx-b" && cd "$SRC/libvpx-b"
-          ../libvpx/configure --target=arm64-android-gcc --prefix="$PREFIX" \
+          ../libvpx/configure --target=armv7-android-gcc --prefix="$PREFIX" \
             --disable-shared --enable-static \
             --disable-vp8 \
             --disable-examples --disable-unit-tests --disable-docs \
-            --enable-pic
+            --enable-pic --enable-neon
           make -j6 && make install
 
       - name: "7. Build libwebp (v1.6.0)"
@@ -208,8 +211,9 @@ jobs:
           cmake -G "Ninja" -S "$SRC/fdk-aac" -B "$SRC/fdk-aac/build" \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_TOOLCHAIN_FILE="$NDK_PATH/build/cmake/android.toolchain.cmake" \
-            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 \
+            -DANDROID_ABI=armeabi-v7a -DANDROID_PLATFORM=android-29 \
             -DANDROID_STL=c++_static \
+            -DANDROID_ARM_NEON=TRUE \
             -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
             -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_INSTALL_LIBDIR=lib \
             -DBUILD_SHARED_LIBS=OFF \
@@ -225,8 +229,9 @@ jobs:
           cmake -G "Ninja" -S "$SRC/soxr" -B "$SRC/soxr/build" \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_TOOLCHAIN_FILE="$NDK_PATH/build/cmake/android.toolchain.cmake" \
-            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 \
+            -DANDROID_ABI=armeabi-v7a -DANDROID_PLATFORM=android-29 \
             -DANDROID_STL=c++_static \
+            -DANDROID_ARM_NEON=TRUE \
             -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
             -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_INSTALL_LIBDIR=lib \
             -DCMAKE_PREFIX_PATH="$PREFIX" \
@@ -250,7 +255,7 @@ jobs:
             pkg-config --static --libs "$pkg"
           done
 
-      # --- FFMPEG CORE BUILD (n9.1 "Gauss" - Slim) ---
+      # --- FFMPEG CORE BUILD (n9.1 "Gauss" - Slim armeabi-v7a) ---
 
       - name: Build FFmpeg n9.1
         run: |
@@ -264,16 +269,16 @@ jobs:
           export PKG_CONFIG_PATH="$INSTALL_DIR/lib/pkgconfig:$INSTALL_DIR/lib64/pkgconfig:${PKG_CONFIG_PATH:-}"
 
           ./configure \
-            --target-os=android --arch=aarch64 --cpu=armv8-a --enable-cross-compile \
-            --cc="$TOOLCHAIN/bin/aarch64-linux-android29-clang" \
-            --cxx="$TOOLCHAIN/bin/aarch64-linux-android29-clang++" \
-            --ar=aarch64-linux-android-ar \
-            --ranlib=aarch64-linux-android-ranlib \
-            --strip=aarch64-linux-android-strip \
+            --target-os=android --arch=arm --cpu=armv7-a --enable-cross-compile \
+            --cc="$TOOLCHAIN/bin/armv7a-linux-androideabi29-clang" \
+            --cxx="$TOOLCHAIN/bin/armv7a-linux-androideabi29-clang++" \
+            --ar=arm-linux-androideabi-ar \
+            --ranlib=arm-linux-androideabi-ranlib \
+            --strip=arm-linux-androideabi-strip \
             --pkg-config=pkg-config --pkg-config-flags="--static" \
-            --extra-cflags="-O3 -I$INSTALL_DIR/include -fPIC -flto=thin" \
-            --extra-cxxflags="-O3 -I$INSTALL_DIR/include -fPIC -flto=thin" \
-            --extra-ldflags="-L$INSTALL_DIR/lib -L$INSTALL_DIR/lib64 -static-libstdc++ -fuse-ld=lld -flto=thin -Wl,--threads=4" \
+            --extra-cflags="-O3 -I$INSTALL_DIR/include -fPIC -march=armv7-a -mfloat-abi=softfp -mfpu=neon -flto=thin" \
+            --extra-cxxflags="-O3 -I$INSTALL_DIR/include -fPIC -march=armv7-a -mfloat-abi=softfp -mfpu=neon -flto=thin" \
+            --extra-ldflags="-L$INSTALL_DIR/lib -L$INSTALL_DIR/lib64 -static-libstdc++ -march=armv7-a -Wl,--fix-cortex-a8 -fuse-ld=lld -flto=thin -Wl,--threads=4" \
             --extra-libs="-lc++_static -lc++abi -lm -ldl -lz -llog -landroid -pthread" \
             --prefix="$INSTALL_DIR" \
             --enable-static --disable-shared \
@@ -281,6 +286,7 @@ jobs:
             --enable-asm --enable-neon \
             --enable-gpl --enable-nonfree \
             --enable-jni --enable-mediacodec \
+            --disable-vulkan \
             --disable-doc --disable-debug \
             --disable-avdevice --disable-network \
             --disable-encoders --disable-decoders \
@@ -330,6 +336,6 @@ jobs:
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ffmpeg-android-aarch64-n9.1
+          name: ffmpeg-android-armeabi-v7a-n9.1
           path: ffmpeg_source/ffmpeg
           compression-level: 9
